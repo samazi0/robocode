@@ -6,114 +6,156 @@ import java.awt.Color;
 
 public class SandraRobot extends TeamRobot {
 
+    // Minns åt vilket håll roboten ska svänga vid nästa träff.
+    private boolean turnLeftNext = true;
+
     public void run() {
 
-        // Ändrar färgen på min robot
         setRobotColors();
 
-        // Gör att kanonen kan behålla sin riktning när robotens kropp svänger.
+        // Gör att kanonen kan svänga oberoende av roboten.
         setAdjustGunForRobotTurn(true);
 
-        // Delar upp spelplanen i tre zoner
-        double zoneWidth = getBattleFieldWidth() / 3;
-
-        // Bestämmer min robots zon
-        double minX =zoneWidth  * 0;
-        double maxX = zoneWidth *1;
-
         while (true) {
-            // Håller roboten inom sin zon och undviker väggar
-            if (!stayInZone(minX, maxX) && isNearWall()) {
-                turnRight(90);
+
+            // Kollar om roboten är för nära en vägg.
+            if (isNearWall()) {
+                avoidWall();
             }
 
-            ahead(50);
-            turnGunLeft(90);
+            // Gör att roboten kan köra och söka efter fiender samtidigt.
+            setAhead(50);
+            setTurnGunLeft(90);
+
+            execute();
         }
     }
 
-    // Om roboten kör in i en vägg ska den backa och svänga
+
+    // Om roboten kör in i en vägg.
     public void onHitWall(HitWallEvent event) {
-        back(100);
-        turnRight(90);
+        avoidWall();
+        ahead(100);
     }
 
-    // När roboten upptäcker en annan robot
+    // När roboten upptäcker en annan robot.
     public void onScannedRobot(ScannedRobotEvent event) {
 
-        // Kollar så att det inte är någon i mitt eget lag
+        // Kollar så att det inte är en lagkamrat.
         if (isTeammate(event.getName())) {
             return;
         }
-        // Beräknar riktningen till fienden.
-        double enemyBearing = getHeading() + event.getBearing();
-        // Beräknar hur mycket kanonen behöver vridas mot fienden.
+
+        // Siktar på fienden och attackerar.
+        aimAtEnemy(event.getBearing());
+        attack(event.getDistance());
+    }
+
+    // Om roboten blir träffad av ett skott.
+    public void onHitByBullet(HitByBulletEvent event) {
+        dodgeBullet();
+    }
+
+    // Om roboten krockar med en annan robot.
+    public void onHitRobot(HitRobotEvent event) {
+        moveAway(event.getBearing());
+    }
+
+    // EGNA METODER
+
+    // Beräknar åt vilket håll kanonen behöver svänga.
+    public void aimAtEnemy(double bearing) {
+
+        double enemyBearing = getHeading() + bearing;
         double gunTurn = enemyBearing - getGunHeading();
 
-        // Vrider kanonen mot fienden.
         turnGunRight(gunTurn);
+    }
 
-        // Skjuter hårdare om fienden är nära
-        if (event.getDistance() < 100) {
+    // Anpassar skottstyrkan efter avstånd och egen energi.
+    public void attack(double enemyDistance) {
+
+        // Sparar energi genom att skjuta svagare skott.
+        if (getEnergy() < 20) {
+            fire(1);
+        } else if (enemyDistance < 100) {
             fire(3);
+        } else if (enemyDistance < 300) {
+            fire(2);
         } else {
             fire(1);
         }
     }
 
-    // Om min robot krockar med en annan robot
-    public void onHitRobot(HitRobotEvent event) {
-
-        // Backar om den andra roboten är framför min,
-        // annars kör den framåt
-        if (event.getBearing() > -90 && event.getBearing() <= 90) {
-            back(100);
-        } else {
-            ahead(100);
-        }
-    }
-
-    // Byter riktning om roboten blir träffad
-    public void onHitByBullet(HitByBulletEvent event) {
-        turnRight(90);
-        ahead(100);
-    }
-
-    // Kollar om roboten är för nära någon av väggarna
+    // Kollar om roboten är för nära någon av väggarna.
     public boolean isNearWall() {
 
-        // Avståndet jag vill hålla till väggarna
-        double margin = 50;
+        // Avståndet jag vill hålla till väggarna.
+        double margin = 120;
 
-        // Returnerar true om roboten är för nära en vägg
         return getX() < margin
                 || getY() < margin
                 || getX() > getBattleFieldWidth() - margin
                 || getY() > getBattleFieldHeight() - margin;
     }
 
-    // Styr tillbaka roboten mot sin egen zon
-    public boolean stayInZone(double minX, double maxX) {
+    // Vänder roboten bort från den vägg den är nära.
+    public void avoidWall() {
 
-        double margin = 50;
+        double margin = 120;
 
-        if (getX() < minX + margin) {
+        if (getX() < margin) {
             turnRight(90 - getHeading());
-            return true;
-        } else if (getX() > maxX - margin) {
+        } else if (getX() > getBattleFieldWidth() - margin) {
             turnRight(270 - getHeading());
-            return true;
+        } else if (getY() < margin) {
+            turnRight(0 - getHeading());
+        } else if (getY() > getBattleFieldHeight() - margin) {
+            turnRight(180 - getHeading());
         }
-
-        return false;
     }
 
-    // Gör min robot lila och rosa
+    // Flyttar roboten bort från en kollision.
+    public void moveAway(double bearing) {
+
+        // Kollar först så att roboten inte är nära en vägg.
+        if (isNearWall()) {
+            avoidWall();
+            ahead(50);
+
+            // Backar om den andra roboten är framför min robot.
+        } else if (bearing > -90 && bearing <= 90) {
+            back(50);
+        } else {
+            ahead(50);
+        }
+    }
+
+    // Byter riktning när roboten blir träffad.
+    public void dodgeBullet() {
+
+        if (turnLeftNext) {
+            turnLeft(90);
+        } else {
+            turnRight(90);
+        }
+
+        // Byter värde så att roboten svänger åt andra hållet nästa gång.
+        turnLeftNext = !turnLeftNext;
+
+        // Kollar så att roboten inte kör mot en vägg.
+        if (isNearWall()) {
+            avoidWall();
+        }
+
+        ahead(50);
+    }
+
+    // Ändrar färgerna på min robot.
     public void setRobotColors() {
         setBodyColor(new Color(180, 150, 220));
         setGunColor(new Color(255, 20, 147));
         setRadarColor(new Color(255, 182, 193));
-        setBulletColor(new Color(148, 0, 211));
         setScanColor(new Color(255, 105, 180));
     }
 }
