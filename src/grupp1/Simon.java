@@ -1,0 +1,107 @@
+package grupp1;
+import robocode.*;
+import robocode.util.Utils;
+
+
+public class Simon extends TeamRobot {
+    int designatedZone;
+    double minX;
+    double maxX;
+    boolean debugMode = false;
+    int equalCount = 0;
+    int unequalCount = 0;
+    int steps = 0;
+
+    @Override
+    public void run() {
+        while (steps < 100) {
+            IO.println("Step: " + steps);
+            designateZone();
+            goTo(750, 500);
+            execute();
+        }
+        IO.println("equal count: " + equalCount + "\nUnequal count: " + unequalCount);
+    }
+
+
+    void designateZone() {
+        designatedZone = teamCountAlive();
+        minX = Math.round(getBattleFieldWidth() / teamCountAlive() * (designatedZone - 1));
+        maxX = getBattleFieldWidth();
+    }
+
+
+    int teamCountAlive() {
+        return 3;
+    }
+
+
+    private void goTo(double x, double y) {
+        x -= getX();
+        y -= getY();
+
+        //Atan2 calculates the angle from the positive X axis to the given XY coordinates. Afterwards the total angle has
+        //the current body heading subtracted from it. (Imagine the atan2 returns a 50 degree angle from positive X.
+        //If we're facing 30 degrees from positive X, we don't want to turn 50 degrees to meet the correct angle, we want
+        //to turn the relative amount between the two angles. normalRelativeAngle, as far as I understand it, takes the
+        //calculated atan2 angle, subtracts the body's current angle, and then returns a normalized angle from range -PI
+        //to PI... or some such. I have no idea what's going on with getHeadingRadians(). I cannot find the source of
+        //how it gets the current heading, it just does. Don't ask me how.
+        double goAngle = Utils.normalRelativeAngle(Math.atan2(x, y) - getHeadingRadians());
+            //IO.println("atan2 of x,y: " + Math.atan2(x, y));
+            //IO.println("heading radian: " + getHeadingRadians());
+            //IO.println("Unnormalized goAngle: " + (Math.atan2(x, y) - getHeadingRadians()));
+            //IO.println("goAngle: " + goAngle);
+            //IO.println("Cosine of goAngle: " + Math.cos(goAngle));
+
+        //This sets how much the body needs to turn. I'm not fully sure what arctan(tan(goAngle)) does behind the scenes,
+        //but it allows the robot to drive backwards rather than having to correct its body to be facing forward if its
+        //more effective to not do so.
+        setTurnRightRadians(Math.atan(Math.tan(goAngle)));
+                //I used this to figure out what the line above accomplishes:
+            //IO.println("goAngle: " + goAngle);
+            //IO.println("Arctan tan of goAngle: " + Math.atan(Math.tan(goAngle)));
+            //if (Math.atan(Math.tan(goAngle)) == goAngle) {
+            //    IO.println("\nEqual count: " + equalCount + "\n\n\n");
+            //    ++equalCount;
+            //} else {
+            //    IO.println("\nUnequal count: " + unequalCount + "\n\n\n");
+            //    ++unequalCount;
+            //}
+            //++steps;
+                //I noticed it would always return unequal when facing away from the target angle. If the robot was already
+                //facing mostly away, it would correct itself to drive backwards, which got it there quicker and without
+                //potentially crashing into walls.
+
+        //The cosine of goAngle is multiplied by the distance to the target location. The less perpendicular it is (aka, the
+        //closer the body heading is to the desired angle), the fast it'll go, up to 100%. This allows the robot to be
+        //more precise in its movements and not get stuck on walls as often. Hypot I do not understand whatsoever, it just
+        //somehow gets the distance between the robot and the target location.
+        setAhead(Math.cos(goAngle) * Math.hypot(x, y));
+
+    }
+
+
+
+    public void onScannedRobot(ScannedRobotEvent event) {
+        double distance = event.getDistance();
+        double velocity = event.getVelocity();
+
+        fire(1);
+    }
+
+
+    public void onHitByBullet(HitByBulletEvent event) {
+        turnGunRight(event.getBearing());
+        fire(2);
+    }
+
+
+    public void onHitWall(HitWallEvent event) {
+        if (event.getBearing() >= 90) {
+            ahead(100);
+        } else {
+            back(100);
+        }
+    }
+}
