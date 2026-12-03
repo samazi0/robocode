@@ -9,6 +9,10 @@ public class SandraRobot extends TeamRobot {
     // Minns åt vilket håll roboten ska svänga vid nästa träff.
     private boolean turnLeftNext = true;
 
+    // Avståndet roboten försöker hålla till väggarna.
+    private final double wallMargin = 120;
+
+    @Override
     public void run() {
 
         setRobotColors();
@@ -33,12 +37,14 @@ public class SandraRobot extends TeamRobot {
 
 
     // Om roboten kör in i en vägg.
+    @Override
     public void onHitWall(HitWallEvent event) {
         avoidWall();
         ahead(100);
     }
 
     // När roboten upptäcker en annan robot.
+    @Override
     public void onScannedRobot(ScannedRobotEvent event) {
 
         // Kollar så att det inte är en lagkamrat.
@@ -52,11 +58,13 @@ public class SandraRobot extends TeamRobot {
     }
 
     // Om roboten blir träffad av ett skott.
+    @Override
     public void onHitByBullet(HitByBulletEvent event) {
         dodgeBullet();
     }
 
     // Om roboten krockar med en annan robot.
+    @Override
     public void onHitRobot(HitRobotEvent event) {
         moveAway(event.getBearing());
     }
@@ -90,27 +98,22 @@ public class SandraRobot extends TeamRobot {
     // Kollar om roboten är för nära någon av väggarna.
     public boolean isNearWall() {
 
-        // Avståndet jag vill hålla till väggarna.
-        double margin = 120;
-
-        return getX() < margin
-                || getY() < margin
-                || getX() > getBattleFieldWidth() - margin
-                || getY() > getBattleFieldHeight() - margin;
+        return getX() < wallMargin
+                || getY() < wallMargin
+                || getX() > getBattleFieldWidth() - wallMargin
+                || getY() > getBattleFieldHeight() - wallMargin;
     }
 
     // Vänder roboten bort från den vägg den är nära.
     public void avoidWall() {
 
-        double margin = 120;
-
-        if (getX() < margin) {
+        if (getX() < wallMargin) {
             turnRight(90 - getHeading());
-        } else if (getX() > getBattleFieldWidth() - margin) {
+        } else if (getX() > getBattleFieldWidth() - wallMargin) {
             turnRight(270 - getHeading());
-        } else if (getY() < margin) {
+        } else if (getY() < wallMargin) {
             turnRight(0 - getHeading());
-        } else if (getY() > getBattleFieldHeight() - margin) {
+        } else if (getY() > getBattleFieldHeight() - wallMargin) {
             turnRight(180 - getHeading());
         }
     }
@@ -123,8 +126,8 @@ public class SandraRobot extends TeamRobot {
             avoidWall();
             ahead(50);
 
-            // Backar om den andra roboten är framför min robot.
         } else if (bearing > -90 && bearing <= 90) {
+            // Backar om den andra roboten är framför min robot.
             back(50);
         } else {
             ahead(50);
