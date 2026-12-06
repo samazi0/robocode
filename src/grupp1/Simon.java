@@ -4,6 +4,7 @@ import robocode.util.Utils;
 
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.concurrent.ThreadLocalRandom;
 
 
 public class Simon extends TeamRobot {
@@ -15,22 +16,29 @@ public class Simon extends TeamRobot {
     int steps = 0;
     boolean debugMode = false;
     Point2D.Double destination = new Point2D.Double();
+    Point2D.Double location = new Point2D.Double();
+    boolean noTarget = true;
+    boolean hasDestination = false;
+
 
 
     @Override
     public void run() {
-        while (steps < 1000) {
+        while (true) {
             setAdjustGunForRobotTurn(true);
             setAdjustRadarForGunTurn(true);
             //IO.println("Step: " + steps);
             //designateZone();
-            destination.x = 800;
-            destination.y = 600;
-            goTo(destination);
+            if (noTarget) { turnRadarRightRadians(getRadarHeadingRadians() + 0.1); }
             execute();
-            steps++;
         }
         //IO.println("equal count: " + equalCount + "\nUnequal count: " + unequalCount);
+    }
+
+    private Point2D.Double chooseDestination() {
+        hasDestination = true;
+        return new Point2D.Double(ThreadLocalRandom.current().nextDouble(0, getBattleFieldWidth()),
+                ThreadLocalRandom.current().nextDouble(0, getBattleFieldHeight()));
     }
 
 
@@ -47,19 +55,21 @@ public class Simon extends TeamRobot {
 
 
     private void goTo(Point2D.Double destination) {
+        if ((destination.x - 10 < location.x && destination.x + 10 > location.x) && (destination.y - 10 < location.y && destination.y + 10 > location.y)) { hasDestination = false; return; }
         Point2D.Double d = new Point2D.Double(destination.x, destination.y);
-        Point2D.Double l = new Point2D.Double(getX(), getY());
-        d = wallAvoidance(d, l);
+        location.x = getX();
+        location.y = getY();
+        d = wallAvoidance(d, location);
         d.x -= getX();
         d.y -= getY();
 
         //Atan2 calculates the angle from the positive X axis to the given XY coordinates. Afterwards the total angle has
         //the current body heading subtracted from it. (Imagine the atan2 returns a 50 degree angle from positive X.
         //If we're facing 30 degrees from positive X, we don't want to turn 50 degrees to meet the correct angle, we want
-        //to turn the relative amount between the two angles. normalRelativeAngle, as far as I understand it, takes the
-        //calculated atan2 angle, subtracts the body's current angle, and then returns a normalized angle from range -PI
-        //to PI... or some such. I have no idea what's going on with getHeadingRadians(). I cannot find the source of
-        //how it gets the current heading, it just does. Don't ask me how.
+        //to turn the relative amount between the two angles. normalRelativeAngle, takes the calculated atan2 angle,
+        //subtracts the body's current angle, and then returns a normalized angle from range -PI to PI, aka the shortest
+        //rotation needed to get to the desired angle.
+        //I have no idea what's going on with getHeadingRadians(), but it gets the heading in radians.
         double goAngle = Utils.normalRelativeAngle(Math.atan2(d.x, d.y) - getHeadingRadians());
             //IO.println("atan2 of x,y: " + Math.atan2(x, y));
             //IO.println("heading radian: " + getHeadingRadians());
@@ -86,7 +96,7 @@ public class Simon extends TeamRobot {
                 //potentially crashing into walls.
 
         //The cosine of goAngle is multiplied by the distance to the target location. The less perpendicular it is (aka, the
-        //closer the body heading is to the desired angle), the fast it'll go, up to 100%. This allows the robot to be
+        //closer the body heading is to the desired angle), the faster it'll go, up to 100%. This allows the robot to be
         //more precise in its movements and not get stuck on walls as often. Hypot I do not understand whatsoever, it just
         //somehow gets the distance between the robot and the target location.
         setAhead(Math.cos(goAngle) * Math.hypot(d.x, d.y));
@@ -113,21 +123,44 @@ public class Simon extends TeamRobot {
     }
 
 
-    public void onScannedRobot(ScannedRobotEvent event) {
-        double distance = event.getDistance();
-        double velocity = event.getVelocity();
-        IO.println("Tank spotting " + distance + " units away going at " + velocity + " whatever the fuck units this program uses per something.");
 
+    public void onScannedRobot(ScannedRobotEvent event) {
         if (isTeammate(event.getName())) {
             return;
-        }
+        } //if it's a teammate, we don't want to do any of the following, especially not shoot at them.
 
-        fire(1);
+        noTarget = false;
+
+        //Get the enemy bearing relative to north (aka, absolute bearing). Our heading has to be added because the
+        //getBearingRadians method returns the relative bearing to our heading, so we just reverse that.
+        double enemyBearing = event.getBearingRadians() + getHeadingRadians() ;
+
+        //Multiply the enemy's velocity(speed) by the sin(y) of its heading(the direction its facing) minus its
+        //bearing(its angle relative to north). This gives us the full
+        double enemyVelocity = event.getVelocity() * Math.sin(event.getHeadingRadians() - enemyBearing);
+        double firePower = chooseFirePower(event.getDistance());
+        double bulletSpeed = 20 - (3 * firePower); //Info from the wiki.
+
+        setTurnRadarRightRadians(Utils.normalRelativeAngle(enemyBearing - getRadarHeadingRadians())); //Follow the enemy
+        setTurnGunRightRadians(Utils.normalRelativeAngle(enemyBearing - getGunHeadingRadians()) + enemyVelocity / bulletSpeed);
+        setFire(firePower);
+
+        IO.println(hasDestination);
+        IO.println("Location: " + location + "\nDestination: " + destination);
+        if (!hasDestination) destination = chooseDestination();
+        goTo(destination);
+    }
+
+
+    private double chooseFirePower(double eD) {
+        if (eD < 100) {
+            return Math.min(3.0, getEnergy());
+        } else return Math.min(2.0, getEnergy());
     }
 
 
     public void onHitByBullet(HitByBulletEvent event) {
-        turnGunRight(event.getBearing());
-        fire(2);
+        //turnGunRight(event.getBearing());
+        //fire(2);
     }
 }
