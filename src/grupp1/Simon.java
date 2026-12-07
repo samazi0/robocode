@@ -7,13 +7,14 @@ import java.awt.geom.Rectangle2D;
 import java.util.concurrent.ThreadLocalRandom;
 
 
+@SuppressWarnings("SpellCheckingInspection")
 public class Simon extends TeamRobot {
     //int designatedZone;
     //double minX;
     //double maxX;
     //int equalCount = 0;
     //int unequalCount = 0;
-    int steps = 0;
+    //int steps = 0;
     int moveTime = 0;
     Point2D.Double destination = new Point2D.Double();
     Point2D.Double location = new Point2D.Double();
@@ -29,7 +30,7 @@ public class Simon extends TeamRobot {
             //IO.println("Step: " + steps);
             //designateZone();
             noTarget = true;
-            if (noTarget) { turnRadarRightRadians(getRadarHeadingRadians() + 0.1); }
+            if (noTarget) turnRadarRightRadians(getRadarHeadingRadians() + 0.1);
             execute();
         }
         //IO.println("equal count: " + equalCount + "\nUnequal count: " + unequalCount);
@@ -60,7 +61,7 @@ public class Simon extends TeamRobot {
         Point2D.Double d = new Point2D.Double(destination.x, destination.y);
         location.x = getX();
         location.y = getY();
-        d = wallAvoidance(d, location);
+        d = wallAvoidance(d);
         d.x -= getX();
         d.y -= getY();
 
@@ -106,7 +107,7 @@ public class Simon extends TeamRobot {
     }
 
 
-    private Point2D.Double wallAvoidance(Point2D.Double d, Point2D.Double l) {
+    private Point2D.Double wallAvoidance(Point2D.Double d) {
         double bfw = getBattleFieldWidth();
         double bfh = getBattleFieldHeight();
         Rectangle2D.Double battlefield = new Rectangle2D.Double(40, 40, bfw - 40, bfh - 40);
@@ -160,22 +161,20 @@ public class Simon extends TeamRobot {
     public void onHitRobot(HitRobotEvent event) {
         if (event.getBearing() >= -90 && event.getBearing() <= 90) {
             setBack(40);
-            hasDestination = false;
         } else {
             setAhead(40);
-            hasDestination = false;
         }
+        hasDestination = false;
     }
 
 
     public void onHitWall(HitWallEvent event) {
         if (event.getBearing() >= -90 && event.getBearing() <= 90) {
             setBack(40);
-            hasDestination = false;
         } else {
             setAhead(40);
-            hasDestination = false;
         }
+        hasDestination = false;
     }
 
 
