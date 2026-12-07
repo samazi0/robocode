@@ -14,12 +14,11 @@ public class Simon extends TeamRobot {
     //int equalCount = 0;
     //int unequalCount = 0;
     int steps = 0;
-    boolean debugMode = false;
+    int moveTime = 0;
     Point2D.Double destination = new Point2D.Double();
     Point2D.Double location = new Point2D.Double();
     boolean noTarget = true;
     boolean hasDestination = false;
-
 
 
     @Override
@@ -29,11 +28,13 @@ public class Simon extends TeamRobot {
             setAdjustRadarForGunTurn(true);
             //IO.println("Step: " + steps);
             //designateZone();
+            noTarget = true;
             if (noTarget) { turnRadarRightRadians(getRadarHeadingRadians() + 0.1); }
             execute();
         }
         //IO.println("equal count: " + equalCount + "\nUnequal count: " + unequalCount);
     }
+
 
     private Point2D.Double chooseDestination() {
         hasDestination = true;
@@ -55,7 +56,7 @@ public class Simon extends TeamRobot {
 
 
     private void goTo(Point2D.Double destination) {
-        if ((destination.x - 10 < location.x && destination.x + 10 > location.x) && (destination.y - 10 < location.y && destination.y + 10 > location.y)) { hasDestination = false; return; }
+        if (((destination.x - 20 < location.x && destination.x + 20 > location.x) && (destination.y - 20 < location.y && destination.y + 20 > location.y)) || moveTime > 100) { hasDestination = false; moveTime = 0; return; }
         Point2D.Double d = new Point2D.Double(destination.x, destination.y);
         location.x = getX();
         location.y = getY();
@@ -100,9 +101,9 @@ public class Simon extends TeamRobot {
         //more precise in its movements and not get stuck on walls as often. Hypot I do not understand whatsoever, it just
         //somehow gets the distance between the robot and the target location.
         setAhead(Math.cos(goAngle) * Math.hypot(d.x, d.y));
-
+        moveTime++; //Sometimes the condition for resetting the "hasDestination" bool fails, this is a secondary condition
+                    //to make sure the robot doesn't stand still for too long.
     }
-
 
 
     private Point2D.Double wallAvoidance(Point2D.Double d, Point2D.Double l) {
@@ -121,7 +122,6 @@ public class Simon extends TeamRobot {
             }
         return d;
     }
-
 
 
     public void onScannedRobot(ScannedRobotEvent event) {
@@ -145,8 +145,6 @@ public class Simon extends TeamRobot {
         setTurnGunRightRadians(Utils.normalRelativeAngle(enemyBearing - getGunHeadingRadians()) + enemyVelocity / bulletSpeed);
         setFire(firePower);
 
-        IO.println(hasDestination);
-        IO.println("Location: " + location + "\nDestination: " + destination);
         if (!hasDestination) destination = chooseDestination();
         goTo(destination);
     }
@@ -159,8 +157,29 @@ public class Simon extends TeamRobot {
     }
 
 
+    public void onHitRobot(HitRobotEvent event) {
+        if (event.getBearing() >= -90 && event.getBearing() <= 90) {
+            setBack(40);
+            hasDestination = false;
+        } else {
+            setAhead(40);
+            hasDestination = false;
+        }
+    }
+
+
+    public void onHitWall(HitWallEvent event) {
+        if (event.getBearing() >= -90 && event.getBearing() <= 90) {
+            setBack(40);
+            hasDestination = false;
+        } else {
+            setAhead(40);
+            hasDestination = false;
+        }
+    }
+
+
     public void onHitByBullet(HitByBulletEvent event) {
-        //turnGunRight(event.getBearing());
-        //fire(2);
+        hasDestination = false;
     }
 }
