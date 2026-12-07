@@ -4,6 +4,8 @@ import robocode.*;
 
 import java.awt.Color;
 
+import robocode.util.Utils;
+
 public class SandraRobot extends TeamRobot {
 
     // Minns åt vilket håll roboten ska svänga vid nästa träff.
@@ -71,15 +73,13 @@ public class SandraRobot extends TeamRobot {
 
     // EGNA METODER
 
-    // Beräknar åt vilket håll kanonen behöver svänga.
     public void aimAtEnemy(double bearing) {
 
         double enemyBearing = getHeading() + bearing;
         double gunTurn = enemyBearing - getGunHeading();
 
-        turnGunRight(gunTurn);
+        turnGunRight(Utils.normalRelativeAngleDegrees(gunTurn));
     }
-
     // Anpassar skottstyrkan efter avstånd och egen energi.
     public void attack(double enemyDistance) {
 
