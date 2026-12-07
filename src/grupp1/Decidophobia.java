@@ -2,13 +2,15 @@ package grupp1;
 import robocode.*;
 import robocode.util.Utils;
 
+import java.awt.*;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.concurrent.ThreadLocalRandom;
+import java.awt.Color;
 
 
 @SuppressWarnings("SpellCheckingInspection")
-public class Simon extends TeamRobot {
+public class Decidophobia extends TeamRobot {
     //int designatedZone;
     //double minX;
     //double maxX;
@@ -24,6 +26,7 @@ public class Simon extends TeamRobot {
 
     @Override
     public void run() {
+        setRobotColors();
         while (true) {
             setAdjustGunForRobotTurn(true);
             setAdjustRadarForGunTurn(true);
@@ -180,5 +183,13 @@ public class Simon extends TeamRobot {
 
     public void onHitByBullet(HitByBulletEvent event) {
         hasDestination = false;
+    }
+
+
+    public void setRobotColors() {
+        setBodyColor(new Color(231, 8, 95));
+        setGunColor(new Color(44, 174, 221));
+        setRadarColor(new Color(182, 192, 255));
+        setScanColor(new Color(105, 135, 255));
     }
 }
